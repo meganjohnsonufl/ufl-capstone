@@ -1,121 +1,201 @@
-/* ==========================================================================
-   APPLICATION LOGIC - Dog Sport Media Directory
-   Features: Real-Time Multi-Filter Engine, Interactive Map (Leaflet.js),
-             LocalStorage User Auth/Saved Events, and Flodesk Alert API Hook.
-   ========================================================================== */
-
-// Initial Dataset with GPS Coordinates for Map Plotting
-const initialEvents = [
+  const initialEvents = [
     {
       id: 1,
       title: "Steel Valley Cluster",
       sport: "FastCAT",
       photographer: "Megan Johnson Photography LLC",
-      date: "2026-08-01",
+      date: "2026-07-31",
       city: "Columbus",
       state: "OH",
       lat: 39.9612,
       lng: -82.9988,
       status: "Gallery Live",
-      galleryUrl: "https://meganjohnsonphotographyllc.pixieset.com",
-      description: "Full photo coverage of all runs plus video."
+      galleryUrl: "https://meganjohnsonphotographyllc.pixieset.com/folder/4PHqMS5vZyPk/",
+      description: "Full action coverage of all runs. Digital pre-orders and instant download packages available."
     },
     {
       id: 2,
-      title: "Skyline Agility Trial",
+      title: "SOTC Agility",
       sport: "Agility",
       photographer: "The Spotted Tongue Photography",
-      date: "2026-09-03",
+      date: "2026-10-05",
       city: "Pittsburgh",
       state: "PA",
       lat: 40.4406,
       lng: -79.9959,
       status: "Proofing",
-      galleryUrl: "https://www.thespottedtongue.com/",
-      description: "Coverage for Ring 1 on Saturday and Ring 2 on Sunday with podium photos."
+      galleryUrl: "https://www.thespottedtongue.com/event-galleries-1/sotc-akc-agility-trial---oct?ct=3",
+      description: "Coverage for Rings 1 & 2 across Saturday and Sunday runs."
     },
     {
       id: 3,
-      title: "Oneonta Kennel Club",
-      sport: "Scent Work",
-      photographer: "Charlotte With Dogs",
-      date: "2026-10-24",
+      title: "Albany Kennel Club",
+      sport: "FastCAT",
+      photographer: "Stellicopter Photography",
+      date: "2026-09-12",
       city: "Buffalo",
       state: "NY",
       lat: 42.8864,
       lng: -78.8784,
       status: "Pre-Orders Open",
-      galleryUrl: "https://charlottewithdogs.pixieset.com/",
-      description: "Pre-orders open for for the upcoming scent work trials with Oneonta."
+      galleryUrl: "https://stellicopterphotography.smugmug.com/Albany-Kennel-Club-FastCAT-5926-51026",
+      description: "Pre-orders open for the entire event."
     },
     {
       id: 4,
-      title: "Catahoula Leopard Dog Specialty",
-      sport: "Conformation",
+      title: "Jack Frost Revenge",
+      sport: "Weight Pull",
       photographer: "Megan Johnson Photography LLC",
-      date: "2026-06-21",
+      date: "2026-12-05",
       city: "Cleveland",
       state: "OH",
       lat: 41.4993,
       lng: -81.6944,
       status: "Gallery Live",
-      galleryUrl: "https://meganjohnsonphotographyllc.pixieset.com",
-      description: "Complete ringside candid and win photo coverage."
+      galleryUrl: "https://meganjohnsonphotographyllc.pixieset.com/jackfrostrevenge/",
+      description: "Complete coverage of all weight pull trials."
     },
+    {
+      id: 5,
+      title: "Wine Country Circuit",
+      sport: "Conformation",
+      photographer: "Charlotte With Dogs",
+      date: "2026-09-24",
+      city: "Orlando",
+      state: "FL",
+      lat: 28.5383,
+      lng: -81.3792,
+      status: "Gallery Live",
+      galleryUrl: "https://charlottewithdogs.pixieset.com/winecountrycircuitringsidecandids/",
+      description: "Ringside candids only."
+    }
   ];
   
-  // App State Management
-  let eventsState = [...initialEvents];
+  // ==========================================================================
+  // Isolated Storage Helpers
+  // ==========================================================================
+  
   let currentUser = JSON.parse(localStorage.getItem('dsm_user')) || null;
-  let savedEventIds = JSON.parse(localStorage.getItem('dsm_saved_events')) || [];
+  
+  function getStorageKeys() {
+    if (!currentUser) {
+      return {
+        eventsKey: 'dsm_public_events',
+        savedKey: null
+      };
+    }
+    if (currentUser.isDemo) {
+      return {
+        eventsKey: 'dsm_demo_events',
+        savedKey: 'dsm_demo_saved'
+      };
+    }
+    const safeEmail = currentUser.email.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    return {
+      eventsKey: `dsm_events_${safeEmail}`,
+      savedKey: `dsm_saved_${safeEmail}`
+    };
+  }
+  
+  function loadEventsForCurrentSession() {
+    const { eventsKey } = getStorageKeys();
+    const stored = localStorage.getItem(eventsKey);
+    if (stored) {
+      return JSON.parse(stored);
+    }
+    if (!currentUser || currentUser.isDemo) {
+      return [...initialEvents];
+    }
+    return [];
+  }
+  
+  function saveEventsForCurrentSession(events) {
+    const { eventsKey } = getStorageKeys();
+    localStorage.setItem(eventsKey, JSON.stringify(events));
+  }
+  
+  function loadSavedIdsForCurrentSession() {
+    const { savedKey } = getStorageKeys();
+    if (!savedKey) return [];
+    return JSON.parse(localStorage.getItem(savedKey)) || [];
+  }
+  
+  function saveSavedIdsForCurrentSession(ids) {
+    const { savedKey } = getStorageKeys();
+    if (!savedKey) return;
+    localStorage.setItem(savedKey, JSON.stringify(ids));
+  }
+  
+  let eventsState = loadEventsForCurrentSession();
+  let savedEventIds = loadSavedIdsForCurrentSession();
   let showSavedOnly = false;
   let map = null;
   let mapMarkers = [];
   
-  // DOM Element References
-  const eventsGrid = document.getElementById('events-grid');
-  const noResultsView = document.getElementById('no-results');
-  const resultsCountEl = document.getElementById('results-count');
-  const savedCountEl = document.getElementById('saved-count');
-  const toggleViewBtn = document.getElementById('toggle-view-btn');
+  /* ==========================================================================
+     Authentication and Guest Login
+     ========================================================================== */
   
-  // Filter Input References
-  const searchTextInput = document.getElementById('search-text');
-  const sportFilterSelect = document.getElementById('sport-filter');
-  const statusFilterSelect = document.getElementById('status-filter');
-  const stateFilterSelect = document.getElementById('state-filter');
-  const resetFiltersBtn = document.getElementById('reset-filters-btn');
+  function updateAuthUI() {
+    const loginNavLink = document.getElementById('login-nav-link');
+    const logoutBtn = document.getElementById('logout-btn');
+    const userGreeting = document.getElementById('user-greeting');
+    const viewSavedBtn = document.getElementById('view-saved-btn');
+    const savedCountEl = document.getElementById('saved-count');
   
-  // Auth & Modal References
-  const authBtn = document.getElementById('auth-btn');
-  const viewSavedBtn = document.getElementById('view-saved-btn');
-  const authModal = document.getElementById('auth-modal');
-  const closeAuthModalBtn = document.getElementById('close-auth-modal');
-  const loginForm = document.getElementById('login-form');
+    if (currentUser) {
+      if (loginNavLink) loginNavLink.classList.add('hidden');
+      if (logoutBtn) logoutBtn.classList.remove('hidden');
+      if (userGreeting) {
+        userGreeting.textContent = `Hi, ${currentUser.name} (${currentUser.role})`;
+        userGreeting.classList.remove('hidden');
+      }
+      if (viewSavedBtn) viewSavedBtn.classList.remove('hidden');
+    } else {
+      if (loginNavLink) loginNavLink.classList.remove('hidden');
+      if (logoutBtn) logoutBtn.classList.add('hidden');
+      if (userGreeting) userGreeting.classList.add('hidden');
+      if (viewSavedBtn) viewSavedBtn.classList.add('hidden');
+    }
   
-  const eventModal = document.getElementById('event-modal');
-  const closeModalBtn = document.getElementById('close-modal');
-  const alertSignupBtn = document.getElementById('alert-signup-btn');
+    if (savedCountEl) {
+      savedCountEl.textContent = savedEventIds.length;
+    }
+  }
   
-  const flodeskModal = document.getElementById('flodesk-modal');
-  const closeFlodeskModalBtn = document.getElementById('close-flodesk-modal');
-  const flodeskSubscribeForm = document.getElementById('flodesk-subscribe-form');
-  const subscribeStatus = document.getElementById('subscribe-status');
+  function loginUser(userObj) {
+    currentUser = userObj;
+    localStorage.setItem('dsm_user', JSON.stringify(currentUser));
+    window.location.href = 'index.html';
+  }
   
-  const submitModal = document.getElementById('submit-modal');
-  const openSubmitBtn = document.getElementById('open-submit-btn');
-  const closeSubmitModalBtn = document.getElementById('close-submit-modal');
-  const submitForm = document.getElementById('submit-event-form');
+  function logoutUser() {
+    if (currentUser && currentUser.isDemo) {
+      localStorage.removeItem('dsm_demo_events');
+      localStorage.removeItem('dsm_demo_saved');
+    }
+  
+    currentUser = null;
+    localStorage.removeItem('dsm_user');
+  
+    eventsState = loadEventsForCurrentSession();
+    savedEventIds = [];
+    showSavedOnly = false;
+  
+    updateAuthUI();
+    if (document.getElementById('events-grid')) {
+      applyFilters();
+    }
+  }
   
   /* ==========================================================================
-     Leaflet.js Geographic Map Initialization & Marker Updates
+     Interactive Map from Leaflet
      ========================================================================== */
   
   function initMap() {
     const mapElement = document.getElementById('events-map');
-    if (!mapElement) return;
+    if (!mapElement || typeof L === 'undefined') return;
   
-    // Initialize Leaflet map centered over Midwest/Eastern US
     map = L.map('events-map').setView([40.0, -82.0], 5);
   
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -129,7 +209,6 @@ const initialEvents = [
   function updateMapMarkers(eventsToMap) {
     if (!map) return;
   
-    // Clear existing markers
     mapMarkers.forEach(marker => map.removeLayer(marker));
     mapMarkers = [];
   
@@ -147,20 +226,27 @@ const initialEvents = [
   }
   
   /* ==========================================================================
-     Real-Time Multi-Filter Search & Dynamic Grid Rendering
+     Real-Time Filter Search
      ========================================================================== */
   
   function renderEvents(events) {
+    const eventsGrid = document.getElementById('events-grid');
+    const noResultsView = document.getElementById('no-results');
+    const resultsCountEl = document.getElementById('results-count');
+    if (!eventsGrid) return;
+  
     eventsGrid.innerHTML = '';
   
     if (events.length === 0) {
-      noResultsView.classList.remove('hidden');
-      resultsCountEl.textContent = 'Showing 0 events';
+      if (noResultsView) noResultsView.classList.remove('hidden');
+      if (resultsCountEl) resultsCountEl.textContent = 'Showing 0 events';
       return;
     }
   
-    noResultsView.classList.add('hidden');
-    resultsCountEl.textContent = `Showing ${events.length} event${events.length === 1 ? '' : 's'}`;
+    if (noResultsView) noResultsView.classList.add('hidden');
+    if (resultsCountEl) {
+      resultsCountEl.textContent = `Showing ${events.length} event${events.length === 1 ? '' : 's'}`;
+    }
   
     events.forEach(evt => {
       const card = document.createElement('article');
@@ -196,7 +282,6 @@ const initialEvents = [
       eventsGrid.appendChild(card);
     });
   
-    // Attach card action listeners
     document.querySelectorAll('.view-details-btn').forEach(btn => {
       btn.addEventListener('click', (e) => openDetailModal(parseInt(e.target.dataset.id, 10)));
     });
@@ -207,10 +292,13 @@ const initialEvents = [
   }
   
   function applyFilters() {
+    const searchTextInput = document.getElementById('search-text');
+    if (!searchTextInput) return;
+  
     const query = searchTextInput.value.toLowerCase().trim();
-    const selectedSport = sportFilterSelect.value;
-    const selectedStatus = statusFilterSelect.value;
-    const selectedState = stateFilterSelect.value;
+    const selectedSport = document.getElementById('sport-filter').value;
+    const selectedStatus = document.getElementById('status-filter').value;
+    const selectedState = document.getElementById('state-filter').value;
   
     const filtered = eventsState.filter(evt => {
       const matchesKeyword = 
@@ -230,34 +318,9 @@ const initialEvents = [
     updateMapMarkers(filtered);
   }
   
-  function resetFilters() {
-    searchTextInput.value = '';
-    sportFilterSelect.value = 'all';
-    statusFilterSelect.value = 'all';
-    stateFilterSelect.value = 'all';
-    showSavedOnly = false;
-    toggleViewBtn.textContent = 'Filter: All Events';
-    applyFilters();
-  }
-  
-  /* ==========================================================================
-     User Auth & LocalStorage Saved Events Logic
-     ========================================================================== */
-  
-  function updateAuthUI() {
-    if (currentUser) {
-      authBtn.textContent = `Logged in: ${currentUser.email.split('@')[0]}`;
-      viewSavedBtn.classList.remove('hidden');
-    } else {
-      authBtn.textContent = 'Exhibitor Login';
-      viewSavedBtn.classList.add('hidden');
-    }
-    savedCountEl.textContent = savedEventIds.length;
-  }
-  
   function toggleSaveEvent(eventId) {
     if (!currentUser) {
-      authModal.classList.remove('hidden');
+      window.location.href = 'login.html';
       return;
     }
   
@@ -267,45 +330,15 @@ const initialEvents = [
       savedEventIds.push(eventId);
     }
   
-    localStorage.setItem('dsm_saved_events', JSON.stringify(savedEventIds));
+    saveSavedIdsForCurrentSession(savedEventIds);
     updateAuthUI();
     applyFilters();
   }
   
-  /* ==========================================================================
-     Flodesk API Integration Simulation
-     ========================================================================== */
-  
-  function handleFlodeskSubscribe(e) {
-    e.preventDefault();
-    
-    const name = document.getElementById('subscriber-name').value;
-    const email = document.getElementById('subscriber-email').value;
-    const eventId = document.getElementById('alert-event-id').value;
-  
-    subscribeStatus.classList.remove('hidden', 'success');
-    subscribeStatus.textContent = "Connecting to Flodesk API...";
-  
-    // Simulated Flodesk API Webhook / Endpoint Request
-    setTimeout(() => {
-      subscribeStatus.classList.add('success');
-      subscribeStatus.textContent = `Success! ${name} (${email}) subscribed for gallery release alerts.`;
-      
-      setTimeout(() => {
-        flodeskModal.classList.add('hidden');
-        flodeskSubscribeForm.reset();
-        subscribeStatus.classList.add('hidden');
-      }, 2000);
-    }, 1000);
-  }
-  
-  /* ==========================================================================
-     Modals & Form Setup
-     ========================================================================== */
-  
   function openDetailModal(id) {
     const evt = eventsState.find(e => e.id === id);
-    if (!evt) return;
+    const eventModal = document.getElementById('event-modal');
+    if (!evt || !eventModal) return;
   
     document.getElementById('modal-title').textContent = evt.title;
     document.getElementById('modal-sport').textContent = evt.sport;
@@ -318,77 +351,202 @@ const initialEvents = [
     const galleryLink = document.getElementById('modal-gallery-link');
     galleryLink.href = evt.galleryUrl;
     
-    document.getElementById('alert-event-id').value = evt.id;
+    const alertEventId = document.getElementById('alert-event-id');
+    if (alertEventId) alertEventId.value = evt.id;
+  
     eventModal.classList.remove('hidden');
   }
   
-  // Event Listeners Initialization
+  
   document.addEventListener('DOMContentLoaded', () => {
-    initMap();
     updateAuthUI();
+    initMap();
     applyFilters();
   
-    // Search Engine Inputs
-    searchTextInput.addEventListener('keyup', applyFilters);
-    sportFilterSelect.addEventListener('change', applyFilters);
-    statusFilterSelect.addEventListener('change', applyFilters);
-    stateFilterSelect.addEventListener('change', applyFilters);
-    resetFiltersBtn.addEventListener('click', resetFilters);
+    // Logout Listener
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
   
-    toggleViewBtn.addEventListener('click', () => {
-      showSavedOnly = !showSavedOnly;
-      toggleViewBtn.textContent = showSavedOnly ? 'Filter: Saved Events Only' : 'Filter: All Events';
-      applyFilters();
-    });
+    // Guest Demo Logins
+    const guestExhibitorBtn = document.getElementById('guest-exhibitor-btn');
+    if (guestExhibitorBtn) {
+      guestExhibitorBtn.addEventListener('click', () => {
+        loginUser({
+          name: 'Guest',
+          email: 'guest.exhibitor@example.com',
+          role: 'Exhibitor',
+          isDemo: true
+        });
+      });
+    }
   
-    // Auth & Submissions
-    authBtn.addEventListener('click', () => authModal.classList.remove('hidden'));
-    closeAuthModalBtn.addEventListener('click', () => authModal.classList.add('hidden'));
+    const guestPhotographerBtn = document.getElementById('guest-photographer-btn');
+    if (guestPhotographerBtn) {
+      guestPhotographerBtn.addEventListener('click', () => {
+        loginUser({
+          name: 'Guest (Photo)',
+          email: 'guest.photo@example.com',
+          role: 'Photographer',
+          isDemo: true
+        });
+      });
+    }
   
-    loginForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      currentUser = {
-        email: document.getElementById('login-email').value,
-        role: document.getElementById('login-role').value
-      };
-      localStorage.setItem('dsm_user', JSON.stringify(currentUser));
-      updateAuthUI();
-      authModal.classList.add('hidden');
-    });
+    // Standard Account Login
+    const pageLoginForm = document.getElementById('page-login-form');
+    if (pageLoginForm) {
+      pageLoginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = document.getElementById('page-login-email').value.trim();
+        const roleSelect = document.getElementById('page-login-role').value;
+        const roleLabel = roleSelect === 'photographer' ? 'Photographer' : 'Exhibitor';
+        loginUser({
+          name: email.split('@')[0],
+          email: email,
+          role: roleLabel,
+          isDemo: false
+        });
+      });
+    }
   
-    closeModalBtn.addEventListener('click', () => eventModal.classList.add('hidden'));
+    // Filter & Search
+    const searchTextInput = document.getElementById('search-text');
+    if (searchTextInput) {
+      searchTextInput.addEventListener('keyup', applyFilters);
+      document.getElementById('sport-filter').addEventListener('change', applyFilters);
+      document.getElementById('status-filter').addEventListener('change', applyFilters);
+      document.getElementById('state-filter').addEventListener('change', applyFilters);
   
-    alertSignupBtn.addEventListener('click', () => {
-      eventModal.classList.add('hidden');
-      flodeskModal.classList.remove('hidden');
-    });
+      document.getElementById('reset-filters-btn').addEventListener('click', () => {
+        searchTextInput.value = '';
+        document.getElementById('sport-filter').value = 'all';
+        document.getElementById('status-filter').value = 'all';
+        document.getElementById('state-filter').value = 'all';
+        showSavedOnly = false;
+        document.getElementById('toggle-view-btn').textContent = 'Filter: All Events';
+        const viewSavedBtn = document.getElementById('view-saved-btn');
+        if (viewSavedBtn) {
+          viewSavedBtn.classList.remove('btn-primary');
+          viewSavedBtn.classList.add('btn-secondary');
+        }
+        applyFilters();
+      });
   
-    closeFlodeskModalBtn.addEventListener('click', () => flodeskModal.classList.add('hidden'));
-    flodeskSubscribeForm.addEventListener('submit', handleFlodeskSubscribe);
+      const toggleViewBtn = document.getElementById('toggle-view-btn');
+      const viewSavedBtn = document.getElementById('view-saved-btn');
   
-    openSubmitBtn.addEventListener('click', () => submitModal.classList.remove('hidden'));
-    closeSubmitModalBtn.addEventListener('click', () => submitModal.classList.add('hidden'));
+      function toggleSavedFilter() {
+        showSavedOnly = !showSavedOnly;
+        if (toggleViewBtn) {
+          toggleViewBtn.textContent = showSavedOnly ? 'Filter: Saved Events Only' : 'Filter: All Events';
+        }
+        if (viewSavedBtn) {
+          viewSavedBtn.classList.toggle('btn-primary', showSavedOnly);
+          viewSavedBtn.classList.toggle('btn-secondary', !showSavedOnly);
+        }
+        applyFilters();
+      }
   
-    submitForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const newEvent = {
-        id: Date.now(),
-        title: document.getElementById('form-title').value.trim(),
-        sport: document.getElementById('form-sport').value,
-        photographer: document.getElementById('form-photographer').value.trim(),
-        date: document.getElementById('form-date').value,
-        city: document.getElementById('form-city').value.trim(),
-        state: document.getElementById('form-state').value,
-        lat: parseFloat(document.getElementById('form-lat').value) || 40.0,
-        lng: parseFloat(document.getElementById('form-lng').value) || -82.0,
-        status: document.getElementById('form-status').value,
-        galleryUrl: document.getElementById('form-url').value.trim(),
-        description: document.getElementById('form-desc').value.trim()
-      };
+      if (toggleViewBtn) {
+        toggleViewBtn.addEventListener('click', toggleSavedFilter);
+      }
   
-      eventsState.unshift(newEvent);
-      applyFilters();
-      submitModal.classList.add('hidden');
-      submitForm.reset();
-    });
+      if (viewSavedBtn) {
+        viewSavedBtn.addEventListener('click', () => {
+          toggleSavedFilter();
+          const resultsSection = document.querySelector('.results-section');
+          if (resultsSection) {
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      }
+    }
+  
+    const eventModal = document.getElementById('event-modal');
+    const closeModalBtn = document.getElementById('close-modal');
+    if (closeModalBtn) {
+      closeModalBtn.addEventListener('click', () => eventModal.classList.add('hidden'));
+    }
+  
+    const flodeskModal = document.getElementById('flodesk-modal');
+    const alertSignupBtn = document.getElementById('alert-signup-btn');
+    if (alertSignupBtn && flodeskModal) {
+      alertSignupBtn.addEventListener('click', () => {
+        eventModal.classList.add('hidden');
+        flodeskModal.classList.remove('hidden');
+      });
+    }
+  
+    const closeFlodeskModalBtn = document.getElementById('close-flodesk-modal');
+    if (closeFlodeskModalBtn) {
+      closeFlodeskModalBtn.addEventListener('click', () => flodeskModal.classList.add('hidden'));
+    }
+  
+    const flodeskSubscribeForm = document.getElementById('flodesk-subscribe-form');
+    if (flodeskSubscribeForm) {
+      flodeskSubscribeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('subscriber-name').value;
+        const email = document.getElementById('subscriber-email').value;
+        const subscribeStatus = document.getElementById('subscribe-status');
+  
+        subscribeStatus.classList.remove('hidden', 'success');
+        subscribeStatus.textContent = "Connecting to Flodesk API...";
+  
+        setTimeout(() => {
+          subscribeStatus.classList.add('success');
+          subscribeStatus.textContent = `Success! ${name} (${email}) subscribed for gallery release alerts.`;
+          setTimeout(() => {
+            flodeskModal.classList.add('hidden');
+            flodeskSubscribeForm.reset();
+            subscribeStatus.classList.add('hidden');
+          }, 2000);
+        }, 800);
+      });
+    }
+  
+    const submitModal = document.getElementById('submit-modal');
+    const openSubmitBtn = document.getElementById('open-submit-btn');
+    const closeSubmitModalBtn = document.getElementById('close-submit-modal');
+    const submitForm = document.getElementById('submit-event-form');
+  
+    if (openSubmitBtn && submitModal) {
+      openSubmitBtn.addEventListener('click', () => submitModal.classList.remove('hidden'));
+    }
+  
+    if (closeSubmitModalBtn && submitModal) {
+      closeSubmitModalBtn.addEventListener('click', () => submitModal.classList.add('hidden'));
+    }
+  
+    if (submitForm) {
+      submitForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newEvent = {
+          id: Date.now(),
+          title: document.getElementById('form-title').value.trim(),
+          sport: document.getElementById('form-sport').value,
+          photographer: document.getElementById('form-photographer').value.trim(),
+          date: document.getElementById('form-date').value,
+          city: document.getElementById('form-city').value.trim(),
+          state: document.getElementById('form-state').value,
+          lat: parseFloat(document.getElementById('form-lat').value) || 40.0,
+          lng: parseFloat(document.getElementById('form-lng').value) || -82.0,
+          status: document.getElementById('form-status').value,
+          galleryUrl: document.getElementById('form-url').value.trim(),
+          description: document.getElementById('form-desc').value.trim()
+        };
+  
+        eventsState.unshift(newEvent);
+        saveEventsForCurrentSession(eventsState);
+  
+        submitModal.classList.add('hidden');
+        submitForm.reset();
+  
+        if (document.getElementById('events-grid')) {
+          applyFilters();
+        } else {
+          window.location.href = 'index.html';
+        }
+      });
+    }
   });

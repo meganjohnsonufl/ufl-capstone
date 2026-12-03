@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In for FetchSNAP</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- App Navigation Header -->
+  <header class="app-header">
+    <div class="container header-container">
+        <div class="brand">
+            <img src="/images/FetchSnap_Logo-wht.png" width="100px" />
+            <p class="tagline">Find your dog sport event galleries today</p>
+          </div>
+
+      <nav class="main-nav" aria-label="Main Navigation">
+        <a href="index.html" class="nav-link">Events/Map</a>
+        <a href="photographers.html" class="nav-link">Photographers Directory</a>
+        <a href="login.html" class="nav-link active" aria-current="page">Sign In</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container auth-page-wrapper">
+    
+    <section class="card guest-demo-card" aria-labelledby="guest-heading">
+      <div class="badge badge-preorder" style="margin-bottom: 0.5rem;">Instant Trial Access</div>
+      <h2 id="guest-heading">Try Before You Register</h2>
+      <p class="card-meta" style="margin-bottom: 1rem;">
+        Want to explore the directory features without logging in? Try a sample guest session below to trial it.
+      </p>
+      
+      <div class="guest-buttons">
+        <button id="guest-exhibitor-btn" class="btn btn-primary btn-block" aria-label="Try as Guest">
+          Continue as Guest Exhibitor (Save Events)
+        </button>
+        <button id="guest-photographer-btn" class="btn btn-secondary btn-block" aria-label="Try as Guest (Photographer)">
+          Continue as Guest Photographer (Manage Coverage)
+        </button>
+      </div>
+    </section>
+
+    <section class="card auth-form-card" aria-labelledby="login-heading">
+      <h2 id="login-heading">Account Sign In</h2>
+      <p class="card-meta" style="margin-bottom: 1rem;">
+        Sign in to access your saved galleries or publish new event coverage.
+      </p>
+
+      <form id="page-login-form">
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label for="page-login-email">Email Address *</label>
+          <input type="email" id="page-login-email" required placeholder="you@example.com">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label for="page-login-password">Password *</label>
+          <input type="password" id="page-login-password" required placeholder="••••••••">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label for="page-login-role">Select Account Role</label>
+          <select id="page-login-role">
+            <option value="exhibitor">Exhibitor / Competitor</option>
+            <option value="photographer">Official Event Photographer</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

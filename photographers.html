@@ -8,27 +8,25 @@
 </head>
 <body>
 
-  <header class="app-header">
-    <header class="app-header">
-      <div class="container header-container">
-        <div class="brand">
-        <h1><a href="/ufl-capstone/index.html"><img src="/images/FetchSnap_Logo-wht.png" width="100px"></a></h1>
-      </div>
-
-      <nav class="main-nav" aria-label="Main Navigation">
-        <a href="index.html" class="nav-link active" aria-current="page">Events and Map</a>
-        <a href="photographers.html" class="nav-link">Photographers Directory</a>
-        
-        <div class="auth-controls">
-          <button id="auth-btn" class="btn btn-outline" aria-label="Log in to account">Exhibitor Login</button>
-          <button id="view-saved-btn" class="btn btn-secondary hidden" aria-label="View saved events">
-            Saved (<span id="saved-count">0</span>)
-          </button>
-          <button id="open-submit-btn" class="btn btn-primary">Add Event Photo Coverage</button>
-        </div>
-      </nav>
+<header class="app-header">
+  <div class="container header-container">
+    <div class="brand">
+      <img src="/images/FetchSnap_Logo-wht.png" width="100px" />
+      <p class="tagline">Find your dog sport event galleries today</p>
     </div>
-  </header>
+
+    <nav class="main-nav" aria-label="Main Navigation">
+      <a href="index.html" class="nav-link">Events/Map</a>
+      <a href="photographers.html" class="nav-link active" aria-current="page">Photographers Directory</a>
+      <div class="auth-controls">
+        <span id="user-greeting" class="user-greeting hidden"></span>
+        <a href="login.html" id="login-nav-link" class="btn btn-outline">Sign In/Guest</a>
+        <button id="logout-btn" class="btn btn-outline hidden">Sign Out</button>
+        <button id="open-submit-btn" class="btn btn-primary">+ Add Events</button>
+      </div>
+    </nav>
+  </div>
+</header>
 
   <main class="container">
     <section class="card">
