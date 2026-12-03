@@ -1,1 +1,2 @@
-# ufl-capstone
+# FetchSNAP
+This application was created to address the ongoing issues of exhibitors forgetting to grab information about a photographer who is photographing an event or lost the photographer's business card in the chaos of a dog show event day. A full interactive map along with the ability to create an account and save events as well as add events. Use the filter on the Events/Map page to find events you're looking for. Events can be added by filling out the form after clicking the "Add Event" button in the menu. Everything else is pretty self-explanatory between creating an account and saving/adding events.
